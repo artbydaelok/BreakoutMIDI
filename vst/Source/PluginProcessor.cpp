@@ -39,12 +39,14 @@ namespace
 
         const auto p = v.getProperty ("params", juce::var());
         auto& P = c.params;
-        P.ballSpeed   = asFloat (p.getProperty ("ballSpeed",   {}), P.ballSpeed);
+        // clamp the load-bearing params: substeps scale with ballSpeed and note
+        // volume scales with numBalls, so a malformed blob must not unbound them
+        P.ballSpeed   = juce::jlimit (0.5f, 60.0f, asFloat (p.getProperty ("ballSpeed", {}), P.ballSpeed));
         P.gravity     = asFloat (p.getProperty ("gravity",     {}), P.gravity);
-        P.numBalls    = asInt   (p.getProperty ("numBalls",    {}), P.numBalls);
+        P.numBalls    = juce::jlimit (0, 64, asInt (p.getProperty ("numBalls", {}), P.numBalls));
         P.spawnRate   = asFloat (p.getProperty ("spawnRate",   {}), P.spawnRate);
         P.maxBricks   = asInt   (p.getProperty ("maxBricks",   {}), P.maxBricks);
-        P.noteLen     = asInt   (p.getProperty ("noteLen",     {}), P.noteLen);
+        P.noteLen     = juce::jlimit (1, 5000, asInt (p.getProperty ("noteLen", {}), P.noteLen));
         P.midiChannel = asInt   (p.getProperty ("midiChannel", {}), P.midiChannel);
         P.mode        = asInt   (p.getProperty ("mode",        {}), P.mode);
         P.speedToVel  = asBool  (p.getProperty ("speedToVel",  {}), P.speedToVel);
@@ -125,8 +127,12 @@ BreakoutMidiProcessor::BreakoutMidiProcessor()
     : juce::AudioProcessor (BusesProperties()
           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)) // silent; for host compatibility
 {
-    blockNotes.reserve (512);
-    activeNotes.reserve (1024);
+    // Generous reserves + hard caps at the use sites: the audio thread must
+    // never allocate, so overflow degrades gracefully instead of growing.
+    blockNotes.reserve (2048);
+    noteOffsets.reserve (2048);
+    activeNotes.reserve (4096);
+    pendingNotes.reserve (1024);
     published.balls.reserve (64);
     published.bricks.reserve (512);
 }
@@ -144,6 +150,7 @@ void BreakoutMidiProcessor::prepareToPlay (double sr, int)
     sampleRate = sr > 0 ? sr : 44100.0;
     stepAccumulator = 0.0;
     activeNotes.clear();
+    pendingNotes.clear(); // stale deferrals were timed at the old rate/context
 }
 
 void BreakoutMidiProcessor::processBlock (juce::AudioBuffer<float>& buffer,
@@ -171,22 +178,103 @@ void BreakoutMidiProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     if      (play == 0) sim.setPlaying (false);
     else if (play == 1) sim.setPlaying (true);
 
-    // ---- Feed cursor + advance simulation at a fixed 60 Hz ----
+    // ---- Host tempo / musical position (tempo-sync + quantise) ----
+    double bpm = 120.0, ppqAtBlock = 0.0;
+    bool havePpq = false, hostPlaying = false;
+    if (auto* ph = getPlayHead())
+    {
+        if (auto pos = ph->getPosition())
+        {
+            if (auto b = pos->getBpm())         bpm = *b;
+            if (auto p = pos->getPpqPosition()) { ppqAtBlock = *p; havePpq = true; }
+            hostPlaying = pos->getIsPlaying();
+        }
+    }
+    if (! (bpm > 1.0)) bpm = 120.0; // standalone / hosts that report nothing
+    lastBpm.store ((float) bpm);
+
+    // ---- Feed cursor + advance simulation at a fixed 60 Hz step ----
+    // Tempo-sync scales sim-time by bpm/120: the whole simulation speeds up or
+    // slows down with the host so a pattern keeps its rate relative to the beat.
+    // The 1/60 s timestep itself never changes (physics stays stable) — only
+    // how much sim-time each audio block is worth.
     sim.setMouse (mouseX.load(), mouseY.load(), mouseActive.load());
     blockNotes.clear();
+    noteOffsets.clear();
     constexpr double fixed = 1.0 / 60.0;
-    stepAccumulator += numSamples / sampleRate;
+    const double ratio = tempoSyncOn.load() ? juce::jlimit (0.25, 3.0, bpm / 120.0) : 1.0;
+    const double scaledPerSample = ratio / sampleRate;   // sim-seconds per audio sample
+    const double accBefore = stepAccumulator;
+    stepAccumulator += numSamples * scaledPerSample;
     int steps = 0;
-    while (stepAccumulator >= fixed && steps < 8) { sim.step (fixed, blockNotes); stepAccumulator -= fixed; ++steps; }
-    if (steps == 8) stepAccumulator = 0.0; // don't spiral if we fell behind
+    while (stepAccumulator >= fixed && steps < 12)
+    {
+        const auto notesBefore = blockNotes.size();
+        sim.step (fixed, blockNotes);
+        stepAccumulator -= fixed;
+        ++steps;
+        // sample position (within this block) where this step's sim-time ends —
+        // notes get real offsets instead of all landing at sample 0
+        const double consumed = steps * fixed - accBefore;
+        const int off = juce::jlimit (0, numSamples - 1, (int) std::lround (consumed / scaledPerSample));
+        for (auto i = notesBefore; i < blockNotes.size(); ++i) noteOffsets.push_back (off);
+    }
+    if (steps == 12 && stepAccumulator >= fixed) stepAccumulator = 0.0; // cap hit with backlog: drop it, don't spiral
 
     // ---- Emit generated MIDI (we are a MIDI source; drop incoming) ----
     midi.clear();
-    for (const auto& e : blockNotes)
+    auto emitNoteOn = [&] (const Simulation::NoteEvent& e, int atSample)
     {
-        midi.addEvent (juce::MidiMessage::noteOn (e.channel, e.note, (juce::uint8) e.velocity), 0);
+        midi.addEvent (juce::MidiMessage::noteOn (e.channel, e.note, (juce::uint8) e.velocity), atSample);
         const int durSamples = juce::jmax (1, (int) std::lround (e.durationMs * sampleRate / 1000.0));
-        activeNotes.push_back ({ e.channel, e.note, durSamples });
+        if (activeNotes.size() < 4096)
+            activeNotes.push_back ({ e.channel, e.note, atSample + durSamples });
+        else // tracker full (pathological density): release immediately rather than allocate or leak a stuck note
+            midi.addEvent (juce::MidiMessage::noteOff (e.channel, e.note), juce::jmin (numSamples - 1, atSample + 1));
+    };
+
+    // Quantise: blend each note-on toward the NEXT grid line by quantAmt
+    // (0 = raw physics timing, 1 = hard on-grid). Real-time means notes can
+    // only be delayed, never pulled earlier — bounded by one division. Only
+    // meaningful with a rolling host transport that reports ppq.
+    static constexpr double divPpq[] = { 0.0, 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
+    const int    qi      = juce::jlimit (0, 6, quantDivIdx.load());
+    const double grid    = divPpq[qi];
+    const double qAmtNow = (double) quantAmt.load();
+    const bool   doQuant = grid > 0.0 && qAmtNow > 0.001 && havePpq && hostPlaying;
+    const double ppqPerSample = bpm / 60.0 / sampleRate;
+
+    // Transport stopped: deferred notes would fire as ghosts — drop them.
+    if (! hostPlaying && ! pendingNotes.empty()) pendingNotes.clear();
+
+    // Drain BEFORE quantising: only notes deferred by *previous* blocks may
+    // fire here. New deferrals below are relative to the next block's start —
+    // draining them in the same block would emit them one block early.
+    for (int i = (int) pendingNotes.size() - 1; i >= 0; --i)
+    {
+        auto& p = pendingNotes[(size_t) i];
+        if (p.samplesUntil < numSamples)
+        {
+            emitNoteOn (p.event, juce::jmax (0, p.samplesUntil));
+            pendingNotes.erase (pendingNotes.begin() + i);
+        }
+        else p.samplesUntil -= numSamples;
+    }
+
+    for (size_t i = 0; i < blockNotes.size(); ++i)
+    {
+        const auto& e  = blockNotes[i];
+        const int   off = noteOffsets[i];
+        if (! doQuant) { emitNoteOn (e, off); continue; }
+
+        const double evPpq = ppqAtBlock + off * ppqPerSample;
+        double nextGrid    = std::ceil (evPpq / grid - 1.0e-6) * grid;
+        if (nextGrid < evPpq - grid * 1.0e-6) nextGrid += grid; // same tolerance as the ceil: on-grid stays on-grid
+        const double tgtPpq   = evPpq + qAmtNow * (nextGrid - evPpq);
+        const int    tgtSample = juce::jmax (off, (int) std::lround ((tgtPpq - ppqAtBlock) / ppqPerSample));
+        if      (tgtSample < numSamples)         emitNoteOn (e, tgtSample);
+        else if (pendingNotes.size() < 1024)     pendingNotes.push_back ({ e, tgtSample - numSamples });
+        else                                     emitNoteOn (e, off); // queue full: emit unquantised, never allocate
     }
     for (int i = (int) activeNotes.size() - 1; i >= 0; --i)
     {
@@ -226,10 +314,19 @@ void BreakoutMidiProcessor::setMouse (float x, float y, bool active)
     mouseX.store (x); mouseY.store (y); mouseActive.store (active);
 }
 
+void BreakoutMidiProcessor::applySyncParams (const juce::var& v)
+{
+    const auto p = v.getProperty ("params", juce::var());
+    tempoSyncOn.store ((bool) p.getProperty ("tempoSync", false));
+    quantDivIdx.store ((int)  p.getProperty ("quantDiv", 0));
+    quantAmt.store (juce::jlimit (0.0f, 1.0f, (float) ((double) p.getProperty ("quantAmt", 100.0) / 100.0)));
+}
+
 void BreakoutMidiProcessor::setStateFromVar (const juce::var& v)
 {
     { const juce::ScopedLock sl (stateLock); stateJson = juce::JSON::toString (v); }
     setConfig (parseConfig (v));
+    applySyncParams (v);
     if (v.hasProperty ("playing")) setPlaying ((bool) v.getProperty ("playing", false));
 }
 
@@ -262,6 +359,7 @@ void BreakoutMidiProcessor::setStateInformation (const void* data, int size)
     { const juce::ScopedLock sl (stateLock); stateJson = json; restoreJson = json; }
     stateEpoch.fetch_add (1);
     setConfig (parseConfig (v));
+    applySyncParams (v);
     if (v.hasProperty ("playing")) setPlaying ((bool) v.getProperty ("playing", false));
 }
 

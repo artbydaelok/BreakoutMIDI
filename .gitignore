@@ -1,1 +1,8 @@
 node_modules/
+# build (se regenera con CMake)
+vst/build/
+# no para el repo publico: viajan en el traspaso PC->laptop
+docs/
+site/deploy.sh
+site/_lab/
+site/media/README.txt

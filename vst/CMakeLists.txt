@@ -12,9 +12,12 @@ juce_add_plugin(BreakoutMIDI
     PLUGIN_MANUFACTURER_CODE Bdae
     PLUGIN_CODE Bkmi
     FORMATS VST3 Standalone
-    PRODUCT_NAME "BreakoutMIDI"
+    # Renamed from BreakoutMIDI (Atari owns the "Breakout" trademark). The CMake
+    # target keeps the old name; PLUGIN_CODE is unchanged so existing projects
+    # resolve to the renamed plugin (VST3 class ID derives from the codes).
+    PRODUCT_NAME "CaromVST"
     COMPANY_NAME "artbydaelok"
-    BUNDLE_ID com.artbydaelok.breakoutmidi
+    BUNDLE_ID com.artbydaelok.caromvst
     # An instrument (silent stereo out) rather than a pure MIDI effect: Ableton
     # rejects VST3s that have no audio output bus ("No valid output bus...").
     IS_SYNTH TRUE
@@ -26,9 +29,16 @@ juce_add_plugin(BreakoutMIDI
     # the DAW has the plugin file locked, which would otherwise red-X the build.
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
-# Embed the existing single-file frontend (repo root index.html) into the binary.
+# Embed the frontend + assets (fonts, images, …) into the binary. Every file
+# listed here becomes a BinaryData resource served by the WebView resource
+# provider (see PluginEditor.cpp), reachable from index.html by its filename,
+# e.g. url("orbitron.woff2"). To add a font/image: drop it in assets/ and add a
+# line below. Nothing ships as a loose file — it's all compiled into the DLL.
+file(GLOB BREAKOUT_ASSETS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/assets/*)
 juce_add_binary_data(BreakoutMIDIData
-    SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../index.html)
+    SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/../index.html
+        ${BREAKOUT_ASSETS})
 
 target_sources(BreakoutMIDI PRIVATE
     Source/PluginProcessor.cpp

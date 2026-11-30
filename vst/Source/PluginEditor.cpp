@@ -101,6 +101,8 @@ void BreakoutMidiEditor::timerCallback()
 
     auto* o = new juce::DynamicObject();
     o->setProperty ("playing", snap.playing);
+    o->setProperty ("vw", getWidth()); // logical width: lets JS detect host DPI double-zoom
+    o->setProperty ("bpm", (double) proc.getLastBpm()); // live host tempo for the sync readout
     o->setProperty ("balls", juce::var (balls));
 
     if ((frameCounter % 3) == 0)
@@ -120,17 +122,48 @@ void BreakoutMidiEditor::timerCallback()
 }
 
 //==============================================================================
+namespace
+{
+    juce::String mimeForExtension (const juce::String& path)
+    {
+        const auto ext = path.fromLastOccurrenceOf (".", false, false).toLowerCase();
+        if (ext == "html" || ext == "htm")  return "text/html";
+        if (ext == "css")                   return "text/css";
+        if (ext == "js"  || ext == "mjs")   return "text/javascript";
+        if (ext == "json")                  return "application/json";
+        if (ext == "svg")                   return "image/svg+xml";
+        if (ext == "png")                   return "image/png";
+        if (ext == "jpg" || ext == "jpeg")  return "image/jpeg";
+        if (ext == "gif")                   return "image/gif";
+        if (ext == "webp")                  return "image/webp";
+        if (ext == "woff2")                 return "font/woff2";
+        if (ext == "woff")                  return "font/woff";
+        if (ext == "ttf")                   return "font/ttf";
+        if (ext == "otf")                   return "font/otf";
+        return "application/octet-stream";
+    }
+}
+
+// Serves any file bundled via juce_add_binary_data by its original filename,
+// so index.html can reference assets with plain URLs, e.g. url("orbitron.woff2").
+// Everything is embedded in the DLL; nothing is read from disk.
 std::optional<juce::WebBrowserComponent::Resource>
 BreakoutMidiEditor::getResource (const juce::String& url)
 {
-    const auto path = url == "/" ? juce::String ("index.html")
-                                 : url.fromFirstOccurrenceOf ("/", false, false);
+    const auto path = (url == "/" ? juce::String ("index.html")
+                                  : url.fromFirstOccurrenceOf ("/", false, false))
+                          .upToFirstOccurrenceOf ("?", false, false); // strip any ?cachebust
 
-    if (path == "index.html")
+    for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
     {
-        const auto* raw = reinterpret_cast<const std::byte*> (BinaryData::index_html);
-        std::vector<std::byte> data (raw, raw + BinaryData::index_htmlSize);
-        return juce::WebBrowserComponent::Resource { std::move (data), juce::String ("text/html") };
+        const auto* resName = BinaryData::namedResourceList[i];
+        if (path == juce::String (BinaryData::getNamedResourceOriginalFilename (resName)))
+        {
+            int size = 0;
+            const auto* raw = reinterpret_cast<const std::byte*> (BinaryData::getNamedResource (resName, size));
+            std::vector<std::byte> data (raw, raw + size);
+            return juce::WebBrowserComponent::Resource { std::move (data), mimeForExtension (path) };
+        }
     }
     return std::nullopt;
 }

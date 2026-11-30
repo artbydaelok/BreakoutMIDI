@@ -2,22 +2,29 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Breakout MIDI</title>
+<title>CaromVST</title>
 <style>
+  @font-face {
+    font-family: 'Orbitron';
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("orbitron.woff2") format('woff2');
+  }
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: #0f0f0f; color: #e0e0e0; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; display: flex; height: 100vh; overflow: hidden; user-select: none; }
   #panel { width: 260px; min-width: 260px; background: #161616; border-right: 1px solid #2a2a2a; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; padding: 16px 12px; gap: 20px; box-sizing: border-box; }
   #panel * { box-sizing: border-box; }
-  .panel-title { font-size: 15px; font-weight: 700; letter-spacing: .05em; color: #fff; }
-  .section-label { font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: #555; margin-bottom: 8px; }
+  .panel-title { font-family: 'Orbitron', 'Segoe UI', sans-serif; font-size: 16px; font-weight: 600; letter-spacing: .06em; color: #fff; }
+  .section-label { font-family: 'Orbitron', 'Segoe UI', sans-serif; font-size: 11px; text-transform: uppercase; letter-spacing: .14em; color: #666; margin-bottom: 8px; }
   #midi-status { font-size: 11px; color: #666; }
   #midi-status.connected { color: #4ade80; }
   #midi-status.error { color: #f87171; }
   select { width: 100%; background: #222; color: #ddd; border: 1px solid #333; border-radius: 4px; padding: 5px 8px; font-family: inherit; font-size: 11px; margin-top: 4px; cursor: pointer; }
   .knob-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-  .knob-row label { flex: 1; color: #aaa; }
-  .knob-row input[type=range] { flex: 2; accent-color: #4a6fa5; cursor: pointer; }
-  .knob-row .val { width: 36px; text-align: right; color: #ccc; }
+  .knob-row label { flex: 1; color: #aaa; white-space: nowrap; }
+  .knob-row input[type=range] { flex: 2; min-width: 50px; accent-color: #4a6fa5; cursor: pointer; }
+  .knob-row .val { width: 36px; text-align: right; color: #ccc; white-space: nowrap; }
   .mode-row { display: flex; gap: 6px; margin-bottom: 6px; }
   .mode-btn { flex: 1; background: #1c1c1c; border: 1px solid #2e2e2e; color: #888; border-radius: 4px; padding: 5px 4px; cursor: pointer; font-family: inherit; font-size: 10px; text-align: center; transition: all .1s; }
   .mode-btn.active { background: #2a3a52; border-color: #4a6fa5; color: #a0c0ff; }
@@ -71,11 +78,15 @@
   #bg-shader { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; display: none; }
   canvas#sim { display: block; background: transparent; border-radius: 4px; position: relative; z-index: 1; }
   #overlay { position: absolute; top: 12px; right: 12px; font-size: 10px; color: #333; text-align: right; line-height: 1.7; z-index: 2; }
+  /* Analog direction: hard edges — no rounded rectangles anywhere.
+     (Circles stay circles: color dots / LEDs / knobs are round by nature.) */
+  select, .mode-btn, .mmode-btn, .src-btn, .note-slot, .slot-active-toggle, .edge-slot,
+  #note-editor, #piano-roll-wrap, .piano-octave-nav button, .btn, canvas#sim { border-radius: 0; }
 </style>
 </head>
 <body>
 <div id="panel">
-  <div class="panel-title">🎱 BREAKOUT MIDI</div>
+  <div class="panel-title">🎱 CAROM VST</div>
 
   <!-- TRANSPORT (top) -->
   <div>
@@ -130,6 +141,27 @@
         <input type="checkbox" id="speed-vel" checked style="width:14px;height:14px;accent-color:#4a6fa5;cursor:pointer">
         <span style="color:#666;font-size:10px" id="speed-vel-label">On</span>
       </div>
+    </div>
+    <div class="knob-row" id="tempo-sync-row">
+      <label>Tempo Sync</label>
+      <div style="flex:2;display:flex;align-items:center;gap:8px">
+        <input type="checkbox" id="tempo-sync" style="width:14px;height:14px;accent-color:#4a6fa5;cursor:pointer">
+        <span style="color:#666;font-size:10px" id="tempo-sync-bpm">♩ —</span>
+      </div>
+    </div>
+    <div class="knob-row" id="quant-div-row">
+      <label>Quantize</label>
+      <select id="quant-div" style="flex:2;width:auto;margin-top:0">
+        <option value="0">Off</option><option value="1">1/4</option><option value="2">1/8</option>
+        <option value="3">1/8T</option><option value="4">1/16</option><option value="5">1/16T</option>
+        <option value="6">1/32</option>
+      </select>
+      <span class="val"></span>
+    </div>
+    <div class="knob-row" id="quant-amt-row" style="display:none">
+      <label>Q Amount</label>
+      <input type="range" id="quant-amt" min="0" max="100" step="1" value="100">
+      <span class="val" id="quant-amt-val">100%</span>
     </div>
     <div class="knob-row" id="gravity-row" style="display:none">
       <label>Gravity</label>
@@ -246,6 +278,7 @@
       <div class="knob-row"><label>Glow</label><div style="flex:2"><input type="checkbox" id="fx-glow" checked style="width:14px;height:14px;accent-color:#4a6fa5;cursor:pointer"></div></div>
       <div class="knob-row"><label>Note Labels</label><div style="flex:2"><input type="checkbox" id="fx-labels" checked style="width:14px;height:14px;accent-color:#4a6fa5;cursor:pointer"></div></div>
       <div class="knob-row"><label>Show FPS</label><div style="flex:2"><input type="checkbox" id="fx-fps" style="width:14px;height:14px;accent-color:#4a6fa5;cursor:pointer"></div></div>
+      <div class="knob-row"><label>UI Scale</label><input type="range" id="fx-uiscale" min="60" max="150" step="5" value="100"><span class="val" id="fx-uiscale-val">100%</span></div>
       <div class="knob-row"><label>Background</label><div style="flex:2"><input type="checkbox" id="fx-shader" style="width:14px;height:14px;accent-color:#7a5aa5;cursor:pointer"></div></div>
       <div id="fx-shader-params" style="display:none">
         <div class="knob-row"><label>Speed</label><input type="range" id="fx-sh-speed" min="0" max="2" step="0.05" value="0.5"><span class="val" id="fx-sh-speed-val">0.5</span></div>
@@ -394,7 +427,7 @@ let edgeSlots = {
 }
 
 let playing=false, balls=[], bricks=[], spawnTimer=0
-let params = {ballSpeed:6,gravity:0.3,numBalls:1,spawnRate:1/0.7,maxBricks:24,noteLen:200,midiChannel:1,physicsMode:'billiards',speedToVel:true,
+let params = {ballSpeed:6,gravity:0.3,numBalls:1,spawnRate:1/0.7,maxBricks:24,noteLen:200,midiChannel:1,physicsMode:'billiards',speedToVel:true,tempoSync:false,quantDiv:0,quantAmt:100,
   mouseMode:0,forceStrength:30,forceAttract:false,cageRadius:120,paddleSize:90}
 let pluginMouse = {x:0,y:0,active:false}
 
@@ -791,13 +824,23 @@ function render() {
   const _now=performance.now(), _span=Math.max(1,_tCur-_tPrev), _f=Math.max(0,Math.min(1.0,(_now-_tCur)/_span))
   for(const ball of balls){
     const fx=ball.fx||{squash:0,nx:1,ny:0,px:ball.x,py:ball.y,x:ball.x,y:ball.y}
-    let bx, by
-    if(Math.hypot(fx.x-fx.px,fx.y-fx.py)>canvas.width/3){ bx=fx.x; by=fx.y }   // snap on respawn/teleport
+    let bx, by, snapped=false
+    if(Math.hypot(fx.x-fx.px,fx.y-fx.py)>Math.min(canvas.width/3,canvas.height*0.7)){ bx=fx.x; by=fx.y; snapped=true } // snap on respawn/teleport (height-capped: hail respawns span ~H)
     else { bx=fx.px+(fx.x-fx.px)*_f; by=fx.py+(fx.y-fx.py)*_f }                 // interpolate between snapshots
-    for(let i=0;i<ball.trail.length;i++){
-      const t=ball.trail[i],a=(i/ball.trail.length)*.35
-      ctx.beginPath();ctx.arc(t.x,t.y,ball.r*.5*(i/ball.trail.length),0,Math.PI*2)
-      ctx.fillStyle=`rgba(255,255,255,${a})`;ctx.fill()
+    if(typeof pluginMode!=='undefined' && pluginMode && ball.trail){
+      const tr=ball.trail
+      if(snapped) tr.length=0                                    // don't streak across the respawn
+      const lp=tr[tr.length-1]
+      if(!lp || Math.hypot(bx-lp.x,by-lp.y)>0.5) tr.push({x:bx,y:by,t:_now})
+      while(tr.length && (_now-tr[0].t>280 || tr.length>40)) tr.shift()  // time-based tail (~280ms)
+    }
+    const _tl=ball.trail.length
+    for(let i=0;i<_tl;i++){
+      const t=ball.trail[i]
+      const k = t.t!==undefined ? Math.max(0,1-(_now-t.t)/280) : i/_tl   // age fade (plugin) / index fade (web)
+      if(k<=0.01) continue
+      ctx.beginPath();ctx.arc(t.x,t.y,ball.r*.5*k,0,Math.PI*2)
+      ctx.fillStyle=`rgba(255,255,255,${k*.35})`;ctx.fill()
     }
     if(fx.squash>0.004) fx.squash*=0.8; else fx.squash=0
     const sq=vfx.squash?(fx.squash||0):0
@@ -988,10 +1031,37 @@ async function initMIDI(){
 // Here JS is a control surface (push config to C++) + renderer (draw snapshots).
 const juceBackend = (window.__JUCE__ && window.__JUCE__.backend) ? window.__JUCE__.backend : null
 const pluginMode = !!juceBackend
+// tempo-sync + quantize need a host clock — hide them outside the plugin
+if(!pluginMode){ for(const id of ['tempo-sync-row','quant-div-row','quant-amt-row']){ const e=document.getElementById(id); if(e)e.style.display='none' } }
 let pluginBallTrails = []
 // ── Juice: particles, screen shake, per-ball squash, background shader ──
 let particles=[], shakeMag=0, ballFx=[]
-let vfx={ particles:true, squash:true, shake:true, glow:true, labels:true, fps:false, shader:false, shSpeed:0.5, shScale:2.5, shHue:0.60, shIntensity:0.45, shMirror:true }
+let vfx={ particles:true, squash:true, shake:true, glow:true, labels:true, fps:false, shader:false, shSpeed:0.5, shScale:2.5, shHue:0.60, shIntensity:0.45, shMirror:true, uiScale:100 }
+
+// ── UI scale: counteract host/DPI double-zoom + user preference ──
+// The editor reports its true logical width (vw) with each snapshot. If the CSS
+// viewport disagrees (Ableton "auto-scale plug-in window" / DPI double-zoom),
+// window.innerWidth != vw and we counter-zoom the panel so the layout keeps its
+// designed proportions. vfx.uiScale (%) multiplies on top as a user preference.
+let pluginViewW = 0
+function applyUiScale(){
+  let auto = 1
+  if(pluginMode && pluginViewW > 0){
+    const r = window.innerWidth / pluginViewW
+    if(isFinite(r) && r > 0 && Math.abs(1 - r) > 0.02) auto = Math.max(0.5, Math.min(2, r))
+  }
+  const z = Math.max(0.4, Math.min(2, auto * ((vfx.uiScale || 100) / 100)))
+  const set = el => { if(el) el.style.zoom = (Math.abs(z - 1) < 0.01 ? '' : z) }
+  set(document.getElementById('panel'))
+  set(document.getElementById('note-editor'))
+  // panel width changed -> the canvas area did too; resize it (no window event fires here)
+  if(applyUiScale._z !== z){
+    applyUiScale._z = z
+    if(typeof resizeCanvas === 'function') resizeCanvas()
+    if(playing && !pluginMode && typeof resetSim === 'function') resetSim() // web mode: match the window-resize path
+  }
+}
+window.addEventListener('resize', applyUiScale)
 let _tPrev=0,_tCur=0,curFPS=0,_fpsAcc=0,_fpsN=0,_fpsLast=0
 function randomPointInBrick(b){
   const sh=b.shape||'rect'
@@ -1019,6 +1089,7 @@ function buildConfig(){
     params:{ ballSpeed:params.ballSpeed, gravity:params.gravity, numBalls:params.numBalls,
       spawnRate:params.spawnRate, maxBricks:params.maxBricks, noteLen:params.noteLen,
       midiChannel:params.midiChannel, mode: params.physicsMode==='hail'?1:0, speedToVel:params.speedToVel,
+      tempoSync:params.tempoSync, quantDiv:params.quantDiv, quantAmt:params.quantAmt,
       mouseMode:params.mouseMode, forceStrength:params.forceStrength, forceAttract:params.forceAttract,
       cageRadius:params.cageRadius, paddleSize:params.paddleSize },
     slots: noteSlots.map(s=>({ id:slotNumId(s), note:s.note, prob:s.prob, enabled:s.enabled,
@@ -1046,6 +1117,10 @@ function refreshControls(){
   const mcv=document.getElementById('midi-channel-val'); if(mcv)mcv.textContent=params.midiChannel
   const sv=document.getElementById('speed-vel'); if(sv)sv.checked=params.speedToVel
   const svl=document.getElementById('speed-vel-label'); if(svl)svl.textContent=params.speedToVel?'On':'Off'
+  const ts=document.getElementById('tempo-sync'); if(ts)ts.checked=!!params.tempoSync
+  const qd=document.getElementById('quant-div'); if(qd)qd.value=String(params.quantDiv||0)
+  setR('quant-amt',params.quantAmt!=null?params.quantAmt:100,'quant-amt-val',v=>v+'%')
+  const qar=document.getElementById('quant-amt-row'); if(qar)qar.style.display=(pluginMode&&(params.quantDiv|0)>0)?'flex':'none'
   document.querySelectorAll('.mode-btn[data-mode]').forEach(b=>b.classList.toggle('active', b.dataset.mode===params.physicsMode))
   const gr=document.getElementById('gravity-row'); if(gr)gr.style.display=params.physicsMode==='billiards'?'none':'flex'
   const bsr=document.getElementById('ball-speed-row'); if(bsr)bsr.style.display=params.physicsMode==='hail'?'none':'flex'
@@ -1073,6 +1148,9 @@ function restoreUiState(st){
   if(p.noteLen!=null)params.noteLen=p.noteLen
   if(p.midiChannel!=null)params.midiChannel=p.midiChannel
   if(p.speedToVel!=null)params.speedToVel=!!p.speedToVel
+  if(p.tempoSync!=null)params.tempoSync=!!p.tempoSync
+  if(p.quantDiv!=null)params.quantDiv=p.quantDiv|0
+  if(p.quantAmt!=null)params.quantAmt=p.quantAmt
   if(p.mode!=null)params.physicsMode = p.mode===1?'hail':'billiards'
   if(p.mouseMode!=null)params.mouseMode=p.mouseMode
   if(p.forceStrength!=null)params.forceStrength=p.forceStrength
@@ -1122,6 +1200,10 @@ if(juceBackend){
   // arrive ~20fps and are cached (only rebuilt when a brick spawns/despawns).
   juceBackend.addEventListener('simState', s => {
     if(!s) return
+    // vw must update even while the level editor is open, or the resize
+    // listener computes zoom against a stale width and mis-scales the panel
+    if(s.vw && s.vw!==pluginViewW){ pluginViewW=s.vw; applyUiScale() }
+    if(s.bpm!=null){ const t='♩ '+(+s.bpm).toFixed(1); if(t!==window.__bpmTxt){ window.__bpmTxt=t; const el=document.getElementById('tempo-sync-bpm'); if(el)el.textContent=t } }
     if(editingLevel){ playing=!!s.playing; return } // while editing, JS owns the view
     if(s.bricks){
       const sb=s.bricks, n=(sb.length/6)|0
@@ -1146,8 +1228,10 @@ if(juceBackend){
     _tPrev=_tCur; _tCur=performance.now()   // interpolation clock
     for(let i=0;i<nball;i++){
       const x=ba[i*4], y=ba[i*4+1], vx=ba[i*4+2], vy=ba[i*4+3]
+      // trail points are appended in render() from the *interpolated* position
+      // (same clock as the ball is drawn) so the trail stays glassy-smooth on
+      // high-refresh displays instead of stepping at the 60Hz snapshot rate
       let tr = pluginBallTrails[i] || []
-      tr.push({x,y}); if(tr.length>18) tr.shift()
       pluginBallTrails[i]=tr
       let fx = ballFx[i] || {squash:0,nx:1,ny:0,pvx:vx,pvy:vy,px:x,py:y,x:x,y:y}
       const sp=Math.hypot(vx,vy), psp=Math.hypot(fx.pvx,fx.pvy)
@@ -1189,7 +1273,9 @@ if(juceBackend){
   let __inited=false
   function initPluginSync(st){
     if(__inited) return; __inited=true
-    if(st && Array.isArray(st.slots) && st.slots.length) restoreUiState(st)
+    // restore whenever a slots array exists (even empty — the user can delete
+    // every slot; gating on .length would silently overwrite that saved state)
+    if(st && Array.isArray(st.slots)) restoreUiState(st)
     syncConfig(true)
     setInterval(()=>syncConfig(false), 60)   // low-latency push of UI changes
   }
@@ -1616,6 +1702,7 @@ function updateFxUI(){
   setC('fx-glow',vfx.glow); setC('fx-labels',vfx.labels); setC('fx-fps',vfx.fps)
   const sr=(id,v,fmt)=>{const e=document.getElementById(id);if(e)e.value=v;const ve=document.getElementById(id+'-val');if(ve)ve.textContent=fmt?fmt(v):v}
   sr('fx-sh-speed',vfx.shSpeed); sr('fx-sh-scale',vfx.shScale); sr('fx-sh-hue',vfx.shHue,v=>(+v).toFixed(2)); sr('fx-sh-intensity',vfx.shIntensity,v=>(+v).toFixed(2))
+  sr('fx-uiscale',vfx.uiScale||100,v=>v+'%'); applyUiScale()
   const m=document.getElementById('fx-sh-mirror'); if(m)m.checked=vfx.shMirror
   const sp=document.getElementById('fx-shader-params'); if(sp)sp.style.display=vfx.shader?'block':'none'
   const cv=document.getElementById('bg-shader'); if(cv)cv.style.display=vfx.shader?'block':'none'
@@ -1625,6 +1712,7 @@ function updateFxUI(){
 ;(()=>{ const m=document.getElementById('fx-sh-mirror'); if(m)m.addEventListener('change',ev=>{ vfx.shMirror=ev.target.checked }) })()
 function wireFxRange(id,key,fmt){ const e=document.getElementById(id),ve=document.getElementById(id+'-val'); if(!e)return; e.addEventListener('input',()=>{ vfx[key]=parseFloat(e.value); if(ve)ve.textContent=fmt?fmt(e.value):e.value }) }
 wireFxRange('fx-sh-speed','shSpeed'); wireFxRange('fx-sh-scale','shScale'); wireFxRange('fx-sh-hue','shHue',v=>(+v).toFixed(2)); wireFxRange('fx-sh-intensity','shIntensity',v=>(+v).toFixed(2))
+;(()=>{ const e=document.getElementById('fx-uiscale'),ve=document.getElementById('fx-uiscale-val'); if(e)e.addEventListener('input',()=>{ vfx.uiScale=parseInt(e.value,10); if(ve)ve.textContent=e.value+'%'; applyUiScale() }) })()
 initShader(); updateFxUI()
 window.addEventListener('resize', resizeShader)
 
@@ -1652,6 +1740,15 @@ document.getElementById('midi-channel').addEventListener('input',e=>{params.midi
 document.getElementById('speed-vel').addEventListener('change',e=>{
   params.speedToVel=e.target.checked
   document.getElementById('speed-vel-label').textContent=e.target.checked?'On':'Off'
+})
+document.getElementById('tempo-sync').addEventListener('change',e=>{ params.tempoSync=e.target.checked })
+document.getElementById('quant-div').addEventListener('change',e=>{
+  params.quantDiv=parseInt(e.target.value,10)||0
+  const r=document.getElementById('quant-amt-row'); if(r)r.style.display=(pluginMode&&params.quantDiv>0)?'flex':'none'
+})
+document.getElementById('quant-amt').addEventListener('input',e=>{
+  params.quantAmt=parseInt(e.target.value,10)||0
+  document.getElementById('quant-amt-val').textContent=e.target.value+'%'
 })
 document.getElementById('vel-prob').addEventListener('change',e=>{
   e.target.nextElementSibling.textContent = e.target.checked ? 'On' : 'Off'

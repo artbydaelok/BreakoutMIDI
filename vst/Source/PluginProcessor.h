@@ -31,7 +31,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "BreakoutMIDI"; }
+    const juce::String getName() const override { return "CaromVST"; }
     bool acceptsMidi()  const override { return true; }
     bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return false; }
@@ -63,6 +63,9 @@ public:
     // editor can refresh the WebView UI from the restored blob.
     int       getStateEpoch() const { return stateEpoch.load(); }
     juce::var getRestoreVar();                        // message thread
+
+    // Live host tempo (last seen in processBlock; 120 fallback) for the UI.
+    float getLastBpm() const { return lastBpm.load(); }
 
     //== Bridge: simulation -> UI =============================================
     // Copies the latest published render state (allocates on the calling/
@@ -99,9 +102,21 @@ private:
     double sampleRate = 44100.0;
     double stepAccumulator = 0.0;
 
+    // Host-tempo sync + quantise. Processor-owned (the sim knows nothing about
+    // musical time): sync scales sim-time by bpm/120; quantise delays note-ons
+    // toward the next grid line by `quantAmt` (real-time = can only move later).
+    std::atomic<bool>  tempoSyncOn { false };
+    std::atomic<int>   quantDivIdx { 0 };   // 0 off, 1=1/4, 2=1/8, 3=1/8T, 4=1/16, 5=1/16T, 6=1/32
+    std::atomic<float> quantAmt { 1.0f };   // 0..1 strength
+    std::atomic<float> lastBpm { 120.0f };
+    void applySyncParams (const juce::var& v);            // message thread
+
     std::vector<Simulation::NoteEvent> blockNotes;        // scratch, per block
+    std::vector<int> noteOffsets;                         // per-note sample offset, scratch
     struct ActiveNote { int channel; int note; int samplesRemaining; };
     std::vector<ActiveNote> activeNotes;                  // pending note-offs
+    struct PendingNote { Simulation::NoteEvent event; int samplesUntil; };
+    std::vector<PendingNote> pendingNotes;                // quantised note-ons crossing blocks
 
     // Lock-free SPSC ring for host MIDI -> UI.
     static constexpr int midiInCapacity = 1024;
