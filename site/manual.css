@@ -1,0 +1,574 @@
+/* ============================================================
+   MANUAL LAYER — additive over style.css (never edit style.css)
+   Game-manual page furniture + wear & tear for the artbydaelok hub.
+   Placeholder wear is procedural CSS; Aaron's print-distress-rescan
+   textures replace the .stain-* / .tape elements later.
+   ============================================================ */
+
+/* ---- scanned-sheet sections ---- */
+.sheet {
+  position: relative;
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 38px 38px 52px;
+  overflow: hidden;
+}
+.sheet + .sheet { margin-top: 28px; }
+.tilt-a { transform: rotate(-0.35deg); }
+.tilt-b { transform: rotate(0.3deg); }
+
+.page-no {
+  position: absolute; bottom: 14px; right: 18px;
+  font: 500 11px/1 "JetBrains Mono", monospace;
+  letter-spacing: .12em; color: var(--muted);
+}
+
+/* ---- manual furniture ---- */
+.banner {
+  display: inline-block; position: relative;
+  border: 1.5px solid var(--fg);
+  background: var(--card-bg);
+  padding: 10px 26px;
+  font-weight: 600; font-size: 20px;
+  letter-spacing: .16em; text-transform: uppercase;
+  margin-bottom: 26px;
+}
+.banner::before, .banner::after {
+  content: ""; position: absolute; top: 7px; bottom: 7px; width: 10px;
+  border: 1.5px solid var(--fg);
+}
+.banner::before { left: -11px; border-right: none; transform: skewY(-8deg); }
+.banner::after  { right: -11px; border-left: none; transform: skewY(8deg); }
+
+.fig {
+  font: 600 10px/1 "JetBrains Mono", monospace;
+  letter-spacing: .16em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 8px;
+}
+
+/* ---- item entries (the Treasures & Tools table) ---- */
+.item-row {
+  display: grid; grid-template-columns: 96px 1fr; gap: 20px;
+  padding: 22px 0; border-bottom: 1px solid var(--line);
+  align-items: start; position: relative;
+}
+.item-row:last-child { border-bottom: none; }
+.item-icon {
+  width: 96px; aspect-ratio: 1;
+  border: 1.5px solid var(--fg); border-radius: 8px;
+  background: #ffffff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; text-align: center;
+  font: 500 9.5px/1.5 "JetBrains Mono", monospace; color: var(--muted);
+  padding: 6px;
+}
+.item-icon.dashed { border: 1.5px dashed var(--muted); background: transparent; }
+.item-name { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+.item-body p { margin: 4px 0; }
+.item-spec {
+  font: 500 11px/1.6 "JetBrains Mono", monospace;
+  letter-spacing: .06em; color: var(--muted); margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.item-cta { margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+/* untranslated print (the Tunic device): real text under it for a11y */
+.runes {
+  color: rgba(22,22,26,.68);
+  letter-spacing: .18em; word-spacing: .5em;
+  line-height: 1.9; font-size: 13px;
+  user-select: none;
+  overflow-wrap: anywhere;
+}
+
+/* the torn-away entry */
+.torn {
+  clip-path: polygon(0 0, 100% 0, 100% 34%, 78% 42%, 92% 55%, 71% 66%, 84% 80%, 62% 88%, 70% 100%, 0 100%);
+}
+.torn-edge-note { position: absolute; right: 5%; bottom: 7%; max-width: 180px; }
+
+/* ---- pen annotations (previous owner's handwriting) ---- */
+.pen {
+  font-family: "Caveat", cursive;
+  font-size: 22px; line-height: 1.12;
+  color: #31418f;
+  transform: rotate(-2deg);
+}
+.pen-abs { position: absolute; pointer-events: none; }
+.pen small { font-size: 17px; }
+.pen-circle {
+  display: inline-block; padding: 2px 10px;
+  border: 2px solid #31418f; border-radius: 50%;
+  transform: rotate(-3deg);
+}
+
+/* ---- wear & tear (procedural placeholders; scans replace these) ----
+   NO mix-blend-mode or filter here: they composite unpredictably against the
+   sheets' transform stacking contexts (rings rendered as glossy emboss).
+   Plain translucent browns darken reliably everywhere. */
+.stain-ring, .stain-corner, .tape { position: absolute; pointer-events: none; }
+.stain-ring {
+  width: 120px; height: 120px; border-radius: 50%;
+  border: 11px solid rgba(96, 64, 30, .18);
+}
+.stain-ring::after {
+  content: ""; position: absolute; inset: -14px -4px -2px -10px;
+  border-radius: 50%; border: 4px solid rgba(96, 64, 30, .09);
+}
+.stain-corner {
+  width: 240px; height: 240px;
+  background: radial-gradient(circle at 0% 100%, rgba(60,45,25,.14), transparent 58%);
+  left: 0; bottom: 0;
+  transform: rotate(1.5deg);
+}
+.stain-corner.tr { left: auto; right: 0; top: 0; bottom: auto; transform: scale(-1) rotate(1.5deg); }
+.tape {
+  width: 104px; height: 30px;
+  background: rgba(228, 222, 198, .5);
+  border: 1px solid rgba(22,22,26,.05);
+  box-shadow: 0 1px 2px rgba(22,22,26,.10);
+  transform: rotate(-4deg);
+}
+
+/* ---- the playable inset, framed as a printed screenshot ---- */
+.demo-frame {
+  position: relative; background: #0a0b0e;
+  border-radius: var(--r-card); overflow: hidden;
+  border: 1px solid var(--line);
+  aspect-ratio: 16 / 9;
+}
+.demo-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.demo-scan {
+  position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(255,255,255,.035) 3px);
+}
+.demo-ph {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 8px;
+  color: #838a9c; font: 500 12px/1.7 "JetBrains Mono", monospace; /* 5.7:1 on #0a0b0e */
+  text-align: center; padding: 20px;
+}
+.demo-ph b { color: #cfd6e4; font-weight: 500; }
+
+/* ---- hint strip (bottom-of-page whisper, Tunic style) ---- */
+.hint-strip {
+  background: var(--fg); color: var(--accent-ink);
+  font: 500 12px/1.5 "JetBrains Mono", monospace;
+  letter-spacing: .12em; text-align: center;
+  padding: 12px 16px;
+}
+
+/* ---- taped-in photo prints (media slots become physical photos) ---- */
+.photo {
+  position: relative;
+  background: #ffffff;
+  padding: 10px 10px 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 10px rgba(22,22,26,.09);
+  transform: rotate(.6deg);
+}
+.photo--l { transform: rotate(-.5deg); }
+.photo .shot, .photo .demo-frame { border-radius: 2px; }
+.photo > .tape { top: -14px; left: 50%; margin-left: -52px; z-index: 2; } /* tape laps OVER the print edge */
+
+/* quieter sheet interior for utility pages (steps, faq) */
+.sheet--quiet { padding: 30px 34px 46px; }
+
+/* printed ownership line with a pen-filled blank */
+.property { font: 500 11px/1.6 "JetBrains Mono", monospace; letter-spacing: .08em; color: var(--muted); }
+.property .pen { display: inline; font-size: 19px; transform: none; }
+.pen-strike { text-decoration: line-through; text-decoration-thickness: 2.5px; opacity: .8; margin-right: .4em; } /* .8 keeps the composited blue >=4.5:1 on paper */
+
+/* floating page number for sections that are not sheets */
+.page-no--loose { position: absolute; right: 0; bottom: -4px; }
+
+/* ---- responsive ---- */
+@media (max-width: 640px) {
+  .sheet { padding: 24px 18px 44px; }
+  .item-row { grid-template-columns: 64px 1fr; gap: 14px; }
+  .item-icon { width: 64px; }
+  .pen-abs, .torn-edge-note { display: none; }  /* hand notes overlap too easily on small screens */
+  .banner { font-size: 15px; padding: 8px 16px; }
+}
+
+/* ---- paper tooth: grain belongs to the PAGE, not the screen -------------
+   The house style keeps grain in the fixed .fx stack (a screen effect that
+   never repaints). On worn paper that reads as a dirty monitor, so the grain
+   gets its own document-height layer that scrolls with the content, while
+   scanlines and the vignette stay fixed to the viewport where they belong.
+   Static by design: set data-grain-move="0" (film jitter is a screen tell).
+   Real scanned paper drops straight into .fx-grain's background-image. */
+body { position: relative; }          /* containing block for the paper layer */
+
+.fx-paper {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 90;
+  pointer-events: none;
+}
+.fx-paper > i {
+  position: absolute;
+  inset: 0;
+  display: block;
+  animation: none !important;         /* never jitter: paper does not flicker */
+}
+
+/* ============================================================
+   REAL SCANNED PAPER — replaces the procedural placeholders.
+   Sources: cotton-weave tooth (high-passed to fine fibre only),
+   aged stock for sheets, real coffee/water stains with feathered
+   alpha so a crop rectangle never shows an edge.
+   ============================================================ */
+
+/* Fine fibre over the whole document. The tile is a high-passed weave sitting
+   at mid-grey, so soft-light adds tooth WITHOUT darkening the page (multiply
+   with a mid-grey tile would knock ~50% of the luminance out). */
+body[data-grain] .fx-paper .fx-grain {
+  background-image: url("textures/paper-tooth.webp");
+  background-size: 460px 460px;
+  mix-blend-mode: normal;   /* NOT a blend: .fx-paper's z-index isolates it, so
+                               a blended tile would paint flat grey. The tile is
+                               dark-on-transparent instead - composites cleanly. */
+  opacity: .38;
+}
+
+/* Every sheet is a piece of aged stock. Pre-lightened 58% toward white so the
+   warm tint never eats text contrast. Vary the crop so no two sheets match. */
+.sheet {
+  background-image: url("textures/sheet.webp");
+  background-size: cover;
+  background-position: center;
+}
+.sheet.tilt-b     { background-position: 28% 72%; }
+.sheet--quiet     { background-position: 72% 22%; }
+
+/* Real staining. Feathered alpha means no blend mode is needed - plain
+   compositing of brown-on-transparent already reads as a stain, and avoids
+   the emboss bug that mix-blend-mode caused against the sheets' transforms. */
+.stain-ring, .stain-corner {
+  border: none;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  opacity: .26;          /* default: printed text must stay readable through it.
+                            Instances may override inline, but never above ~.3. */
+}
+.stain-ring::after { content: none; }
+.stain-ring {
+  width: 250px; height: 242px;
+  background-image: url("textures/stain-02.webp");
+}
+.stain-corner {
+  width: 320px; height: 350px;
+  background-image: url("textures/stain-03.webp");
+  background-position: left bottom;
+}
+.stain-corner.tr { background-image: url("textures/stain-01.webp"); }
+
+/* Aged stock is darker than the clean paper ground, so the house --muted
+   (#6a6a72) drops to 4.09:1 on it. Nudge it down: 5.6:1 on the sheet,
+   still clearly secondary next to --fg. */
+:root { --muted: #55555d; }
+
+/* ============================================================
+   RULE ZERO — HARD EDGES.
+   Paper has corners, not radii. Rounded rectangles are the single
+   loudest "modern web app" tell and they fight the scanned-manual
+   conceit. Zero the house radius tokens (this covers sheets, cards,
+   buttons, nav pills, media slots, the shot placeholder) and then
+   the few hardcoded ones. The ONLY curve left on the page is the
+   hand-drawn .pen-circle, which is round because a pen drew it.
+   ============================================================ */
+:root {
+  --r-card: 0px;
+  --r-btn:  0px;
+  --r-pill: 0px;
+  --r-mark: 0px;
+}
+.item-icon,
+.photo, .photo .shot, .photo .demo-frame,
+.shot, .shot-ph, .demo-frame, .sheet, .btn, .nav-links a { border-radius: 0; }
+/* the dashed placeholder uses calc(var(--r-card) - 4px), which goes negative
+   and invalid at 0 - pin it explicitly rather than relying on the fallback */
+.shot-ph { border-radius: 0 !important; }
+/* leftover from the CSS-ring era: the stains are images now, radius is dead */
+.stain-ring, .stain-ring::after { border-radius: 0; }
+
+/* ============================================================
+   PROCEDURAL DECKLE EDGES
+   Real paper is cut and torn, never laser-straight. An SVG
+   turbulence + displacement filter roughens the sheet outline.
+   The filter CANNOT go on .sheet itself - it would warp the text
+   with it - so the paper (texture, tint, hairline border) moves
+   to a ::before layer and only that layer is displaced. Content
+   rides above it, perfectly crisp.
+   ============================================================ */
+.sheet {
+  background: none;          /* paper moves to ::before */
+  border: none;              /* the hairline goes with it, so it wobbles too */
+  isolation: isolate;
+}
+.sheet::before {
+  content: "";
+  position: absolute;
+  inset: 5px;                /* headroom so displacement pushes out, not off */
+  z-index: -1;               /* behind in-flow content. Do NOT instead push the
+                                children up with `.sheet > * {position:relative}`:
+                                that re-positions the absolutely-placed wear
+                                elements into the flow and shoves the page apart. */
+  background: var(--card-bg) url("textures/sheet.webp") center / cover;
+  border: 1px solid var(--line);
+  filter: url(#edge-a);
+}
+.sheet.tilt-b::before  { background-position: 28% 72%; filter: url(#edge-b); }
+.sheet--quiet::before  { background-position: 72% 22%; filter: url(#edge-c); }
+.edge-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Deckle is a desktop luxury: on phones the sheets are small, the wobble is
+   barely visible, and the weakest GPUs live here. Straight edges below 640px. */
+@media (max-width: 640px) {
+  .sheet::before { filter: none; inset: 0; }
+}
+
+/* ============================================================
+   INK TREATMENT — B (ragged fibre) + D (dry-ink fade) + E (bleed)
+   Applied to TEXT, not containers, so the effect never doubles up.
+   Two strengths: display type can afford the full chain; body copy
+   gets a dialled-back version because erosion removes ink, which
+   costs contrast, and we fought for that contrast on aged stock.
+   Deliberately NOT filtered: buttons (the conversion path must stay
+   crisp), pen annotations (already irregular by hand), and the dark
+   hint strip / demo placeholder (erosion eats light-on-dark text).
+   ============================================================ */
+.hero .hero-sub, .hero .hero-note,
+.sheet p, .sheet .item-spec, .sheet .runes, .sheet .ss p, .sheet .step-n,
+.band p { filter: url(#ink-soft); }
+
+.hero h1, .hero .eyebrow,
+.sheet h2, .sheet h3, .sheet .item-name, .sheet .banner,
+.sheet .fig, .sheet .page-no, .page-no--loose,
+.band h2 { filter: url(#ink); }
+
+/* keep these out of it */
+.btn, .btn *, .pen, .hint-strip, .demo-ph, .shot-ph, .nav, .nav * { filter: none; }
+
+@media (max-width: 640px) {
+  /* small type + weak GPUs: keep the warp, drop the expensive chain */
+  .hero .hero-sub, .hero .hero-note, .sheet p, .sheet .item-spec, .sheet .runes,
+  .sheet .ss p, .sheet .step-n, .band p { filter: none; }
+}
+
+/* Small muted type keeps the distortion and the bleed but NOT the fade.
+   NOTE: pixel-sampling filtered text is a bad contrast metric - an unfiltered
+   control measured the SAME or worse (FIG 3.03 unfiltered vs 3.25 filtered),
+   because small antialiased mono is mostly edge pixels either way. The filters
+   do not cost contrast; the bleed halo slightly helps. This split is a design
+   call, not an a11y fix: erosion on 10-11px mono reads as dirt rather than age.
+   Real WCAG contrast is the token math, verified separately at 5.3-5.6:1. */
+.sheet .fig, .sheet .item-spec, .sheet .page-no, .page-no--loose,
+.sheet .step-n, .hero .eyebrow, .hero .hero-note { filter: url(#ink-fine); }
+.sheet .runes { filter: url(#ink); }   /* 13px and display-ish: faded runes read as age, not dirt */
+.runes { color: rgba(22,22,26,.8); }   /* was .68 - claw back margin */
+
+/* ============================================================
+   INTERLOCKING LAYOUT — the "cozy" fix.
+   A stack of tidy boxes with content politely inside reads as a
+   web page. Printed manuals interlock: labels straddle the edges
+   they belong to, rules run into each other to form cells, and
+   nothing sits in the middle of its own generous margin.
+   The paper is .sheet::before inset from the sheet box, so an
+   element parked at the sheet's edge lands ON the paper's edge -
+   real overlap without fighting overflow:hidden.
+   ============================================================ */
+.sheet::before { inset: 14px; }          /* more shoulder for things to straddle */
+.sheet         { padding: 44px 40px 54px; }
+.sheet--quiet  { padding: 38px 36px 48px; }
+
+/* the title ribbon rises through the top edge of its own page */
+.banner {
+  margin-top: -40px;
+  margin-left: -6px;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 0 rgba(22,22,26,.10);
+}
+
+/* item entries become a ruled table: a vertical rule joins the icon
+   column to the text column, and the row rules run into it */
+.item-row {
+  padding: 16px 0;
+  gap: 0;
+  grid-template-columns: 104px 1fr;
+}
+.item-row::after {                        /* the column rule */
+  content: "";
+  position: absolute;
+  left: 104px; top: 0; bottom: 0;
+  border-left: 1px solid var(--line);
+}
+.item-icon { margin: 2px 16px 2px 0; }
+.item-body { padding-left: 18px; }
+
+/* page number tucked into the corner as a tab, over the paper edge */
+.page-no {
+  bottom: 4px; right: 6px;
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-right: none; border-bottom: none;
+  padding: 5px 10px 4px 12px;
+}
+
+/* FIG labels sit tight to the name they belong to, not floating above it */
+.fig { margin-bottom: 3px; }
+.item-name { margin-bottom: 6px; }
+
+/* corrections after seeing it rendered */
+.page-no { bottom: 11px; right: 13px; }   /* was floating clear of the deckled edge */
+.item-row { grid-template-columns: 116px 1fr; }
+.item-row::after { left: 116px; }
+.item-icon { margin: 2px 0; }             /* sits in its cell, flush to the rule */
+.item-body { padding-left: 20px; }
+
+/* A margin column, the way a printed manual actually works: annotations live
+   in a defined gutter beside the entry instead of floating in dead space.
+   Rules run between all three cells so the entry reads as one ruled block. */
+.item-row { grid-template-columns: 116px minmax(0,1fr) 216px; }
+.item-row::before {                      /* second column rule */
+  content: "";
+  position: absolute;
+  right: 216px; top: 0; bottom: 0;
+  border-left: 1px solid var(--line);
+}
+.item-note { padding: 2px 0 0 18px; }
+.item-note .pen { display: inline-block; }
+.page-no { bottom: 14px; right: 16px; }
+
+@media (max-width: 900px) {
+  .item-row { grid-template-columns: 116px minmax(0,1fr); }
+  .item-row::before { display: none; }
+  .item-note { grid-column: 1 / -1; padding: 10px 0 0; }
+}
+@media (max-width: 640px) {
+  .item-row { grid-template-columns: 64px minmax(0,1fr); }
+  .item-row::after { left: 64px; }
+  .item-note { display: none; }
+}
+
+/* The torn clip used to sit on the whole row; with a margin column it now eats
+   the annotation. Damage the entry text, leave the icon and the note whole. */
+.item-row.torn { clip-path: none; }
+.item-row.torn .item-body {
+  clip-path: polygon(0 0, 100% 0, 100% 30%, 82% 40%, 94% 54%, 76% 66%, 88% 80%, 68% 90%, 74% 100%, 0 100%);
+}
+
+/* The trailing divider under the last entry: `.item-row:last-child` never
+   matched, because the page-number <span> follows the rows inside .sheet.
+   :last-of-type does match (the wear divs precede the rows). */
+.item-row:last-of-type { border-bottom: none; }
+
+/* ============================================================
+   TWO-ZONE SPREAD — unequal panels sharing one page.
+   The single-column stack was the real source of stiffness: a
+   printed spread puts a tall ruled table against a stack of
+   smaller callouts, each with its own header straddling its own
+   top edge, and closes the page with a band. Composition does
+   what surface polish could not.
+   ============================================================ */
+.sheet--spread { padding-bottom: 0; }   /* the band closes the page instead */
+
+.spread { display: grid; grid-template-columns: minmax(0,1fr) 300px; }
+.spread-main  { padding-right: 28px; }
+.spread-aside {
+  padding: 4px 0 0 28px;
+  border-left: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 26px;
+}
+
+/* the item table loses its margin column here - notes flow under each entry */
+.spread-main .item-row { grid-template-columns: 104px minmax(0,1fr); }
+.spread-main .item-row::before { display: none; }
+.spread-main .item-row::after  { left: 104px; }
+.item-note { margin: 12px 0 0; padding: 0; }
+.item-note .pen { display: inline-block; transform: rotate(-1.6deg); }
+
+/* callout panels: header straddles the panel's own top edge */
+.callout {
+  position: relative;
+  border: 1px solid var(--fg);
+  padding: 24px 16px 16px;
+}
+.callout--tight { padding: 24px 16px 12px; }
+.callout-head {
+  position: absolute; top: -11px; left: 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--fg);
+  padding: 4px 11px 3px;
+  font: 600 10px/1 "JetBrains Mono", monospace;
+  letter-spacing: .16em; text-transform: uppercase;
+}
+.callout p { margin: 0; font-size: 13.5px; line-height: 1.55; }
+.callout b { font-weight: 600; }
+
+.legend { list-style: none; margin: 0; padding: 0; }
+.legend li {
+  padding: 8px 0; border-bottom: 1px dashed var(--line);
+  font-size: 12.5px; line-height: 1.5;
+}
+.legend li:last-child { border-bottom: none; padding-bottom: 2px; }
+.legend b {
+  display: block; margin-bottom: 2px; color: var(--muted);
+  font: 600 9.5px/1 "JetBrains Mono", monospace;
+  letter-spacing: .14em; text-transform: uppercase;
+}
+.pen-scrawl { margin: 12px 0 -4px; font-size: 18px; transform: rotate(-1.5deg); }
+
+/* the page closes with a band, page number riding in it */
+.sheet-band {
+  margin: 30px -26px 0;          /* bleed out to the paper edge (padding 40 - inset 14) */
+  background: var(--fg); color: var(--accent-ink);
+  font: 500 11px/1.5 "JetBrains Mono", monospace;
+  letter-spacing: .09em; text-align: center;
+  padding: 11px 54px 12px;
+  position: relative;
+}
+.band-page { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); opacity: .8; }
+.sheet--spread .page-no { display: none; }   /* it lives in the band now */
+
+@media (max-width: 900px) {
+  .spread { grid-template-columns: 1fr; }
+  .spread-main { padding-right: 0; }
+  .spread-aside {
+    padding: 30px 0 0; border-left: none;
+    border-top: 1px solid var(--line); margin-top: 26px;
+  }
+}
+
+/* the band was bleeding past the deckle: the paper edge wanders up to ~9px
+   inward, so stop the band short of the nominal edge rather than on it */
+.sheet--spread { padding-bottom: 20px; }
+.sheet-band    { margin: 30px -18px 0; }
+
+/* The hero is not a .sheet, so it does not clip its wear - its corner stain
+   was pushing 5px of horizontal scroll on phones. Drop it there; at that size
+   it is barely visible anyway. */
+@media (max-width: 640px) {
+  .hero .stain-corner { display: none; }
+}
+
+/* availability, where there is nothing to buy yet */
+.item-avail {
+  margin-top: 12px;
+  font: 600 10px/1 "JetBrains Mono", monospace;
+  letter-spacing: .16em; text-transform: uppercase; color: var(--muted);
+  border: 1px dashed var(--line); display: inline-block; padding: 7px 12px;
+}
+.btn.is-pending { cursor: default; opacity: .75; }
+
+/* no accounts exist yet, so the footer says so instead of linking nowhere */
+.foot-note { color: var(--muted); font: 500 11px/1 "JetBrains Mono", monospace; letter-spacing: .1em; }
+
+
+/* .crease removed 2026-09-01: a straight rule dropped at an arbitrary height
+   does not read as a fold, it reads as a line drawn across the page. Wear
+   should be organic (stains, tape, torn edges) or not there at all. */

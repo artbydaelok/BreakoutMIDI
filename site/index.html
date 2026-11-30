@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>artbydaelok · Operator's Manual</title>
+<meta name="description" content="Instruments that play like games. VST plugins that steal mechanics from games worth stealing from. Vol. 1: Carom, the bouncing-ball MIDI instrument.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body data-grain="medium" data-grain-move="0" data-scan="0" data-vignette="1" data-ca="medium">
+
+  <svg class="edge-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <filter id="edge-a" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.013" numOctaves="4" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="edge-b" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="4" seed="23" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="8" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="edge-c" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.016" numOctaves="3" seed="41" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="10" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- INK: B (ragged fibre) -> D (dry-ink erosion) -> E (bleed halo) -> crumple warp last -->
+    <filter id="ink" x="-14%" y="-14%" width="128%" height="128%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="9" result="fibre"/>
+      <feDisplacementMap in="SourceGraphic" in2="fibre" scale="1.1" xChannelSelector="R" yChannelSelector="G" result="ragged"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="3" seed="6" result="grain"/>
+      <feColorMatrix in="grain" type="luminanceToAlpha" result="gA"/>
+      <feComponentTransfer in="gA" result="mask"><feFuncA type="linear" slope="1.35" intercept="-0.5"/></feComponentTransfer>
+      <feComposite in="ragged" in2="mask" operator="out" result="eroded"/>
+      <feGaussianBlur in="eroded" stdDeviation="0.7" result="blur"/>
+      <feComponentTransfer in="blur" result="halo"><feFuncA type="linear" slope="0.55"/></feComponentTransfer>
+      <feMerge result="bled"><feMergeNode in="halo"/><feMergeNode in="eroded"/></feMerge>
+      <feTurbulence type="fractalNoise" baseFrequency="0.016" numOctaves="2" seed="4" result="crumple"/>
+      <feDisplacementMap in="bled" in2="crumple" scale="1.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- same chain, dialled down: body copy must survive it (contrast + legibility) -->
+    <filter id="ink-soft" x="-14%" y="-14%" width="128%" height="128%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.62" numOctaves="2" seed="13" result="fibre"/>
+      <feDisplacementMap in="SourceGraphic" in2="fibre" scale="0.55" xChannelSelector="R" yChannelSelector="G" result="ragged"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="3" seed="5" result="grain"/>
+      <feColorMatrix in="grain" type="luminanceToAlpha" result="gA"/>
+      <feComponentTransfer in="gA" result="mask"><feFuncA type="linear" slope="0.85" intercept="-0.45"/></feComponentTransfer>
+      <feComposite in="ragged" in2="mask" operator="out" result="eroded"/>
+      <feGaussianBlur in="eroded" stdDeviation="0.42" result="blur"/>
+      <feComponentTransfer in="blur" result="halo"><feFuncA type="linear" slope="0.5"/></feComponentTransfer>
+      <feMerge result="bled"><feMergeNode in="halo"/><feMergeNode in="eroded"/></feMerge>
+      <feTurbulence type="fractalNoise" baseFrequency="0.014" numOctaves="2" seed="4" result="crumple"/>
+      <feDisplacementMap in="bled" in2="crumple" scale="1.0" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- small type: ragged + bleed + warp, NO erosion. Erosion eats thin strokes
+         and measured 2-3:1 on 10-11px mono; bleed actually darkens, so contrast holds. -->
+    <filter id="ink-fine" x="-14%" y="-14%" width="128%" height="128%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="17" result="fibre"/>
+      <feDisplacementMap in="SourceGraphic" in2="fibre" scale="0.4" xChannelSelector="R" yChannelSelector="G" result="ragged"/>
+      <feGaussianBlur in="ragged" stdDeviation="0.35" result="blur"/>
+      <feComponentTransfer in="blur" result="halo"><feFuncA type="linear" slope="0.6"/></feComponentTransfer>
+      <feMerge result="bled"><feMergeNode in="halo"/><feMergeNode in="ragged"/></feMerge>
+      <feTurbulence type="fractalNoise" baseFrequency="0.014" numOctaves="2" seed="4" result="crumple"/>
+      <feDisplacementMap in="bled" in2="crumple" scale="1.0" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav"><div class="wrap">
+    <a class="nav-brand" href="/">artbydaelok <span>/ sound tools</span></a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="#catalog">Catalog</a>
+      <a href="#carom">Carom</a>
+      <a href="#demo">Demo</a>
+      <a href="#save">Save</a>
+    </nav>
+  </div></header>
+
+  <main id="main">
+
+    <!-- ============ HERO: the manual's opening page ============ -->
+    <section class="hero"><div class="wrap" style="position:relative">
+      <p class="eyebrow">Operator's manual · Vol. 1 · Windows VST3</p>
+      <h1>Instruments that <em>play like games.</em></h1>
+      <p class="hero-sub">One developer, one rule: every instrument steals a mechanic from a game worth stealing from.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#catalog">See the catalog</a>
+        <a class="btn btn-ghost" href="#demo">Try the demo</a>
+      </div>
+      <p class="hero-note">Coming soon.</p>
+      <div class="pen pen-abs" style="right:4%; top:18%; max-width:210px" aria-hidden="true">found this manual in a thrift bin. the machines are real&nbsp;&#8600;</div>
+      <div class="stain-corner tr" style="opacity:.3" aria-hidden="true"></div>
+      <span class="page-no page-no--loose">01</span>
+    </div></section>
+
+    <!-- ============ THE CATALOG SPREAD ============ -->
+    <section class="wrap" id="catalog" style="padding-bottom:64px">
+      <div class="sheet tilt-a sheet--spread">
+        <div class="stain-ring" style="top:26px; right:60px; transform:rotate(40deg); opacity:.28" aria-hidden="true"></div>
+        <div class="stain-corner" style="opacity:.22; width:250px; height:270px" aria-hidden="true"></div>
+        <div class="tape" style="top:-8px; left:44%" aria-hidden="true"></div>
+
+        <span class="banner">Treasures &amp; Tools</span>
+
+        <div class="spread">
+          <div class="spread-main">
+
+            <!-- CAROM -->
+            <div class="item-row">
+              <div class="item-icon"><b>icon/carom.png</b>192&times;192<span>faceplate + ball art</span></div>
+              <div class="item-body">
+                <p class="fig">Fig. 1 &#183; In circulation</p>
+                <h2 class="item-name">CAROM</h2>
+                <p>A physics playground that lives in your DAW. Drop a ball, place your bricks, and every collision fires a MIDI note into any instrument you own.</p>
+                <p class="item-spec">VST3 &amp; STANDALONE &#183; WINDOWS &#183; RELEASE COMING SOON</p>
+                <p class="item-avail">Coming soon</p>
+                <p class="item-note"><span class="pen" aria-hidden="true">the ball writes better melodies than I do??</span></p>
+              </div>
+            </div>
+
+            <!-- LootSequencer -->
+            <div class="item-row">
+              <div class="item-icon dashed"><b>?</b><span>unreleased</span></div>
+              <div class="item-body">
+                <p class="fig">Fig. 2 &#183; Classified</p>
+                <h2 class="item-name" aria-label="LootSequencer, unreleased">&#5850;&#5855;&#5855;&#5839;&#5834;&#5846;&#5816;&#5794;&#5846;&#5822;&#5811;&#5846;&#5809;</h2>
+                <p class="runes" aria-hidden="true">&#5832;&#5800;&#5811;&#5810; &#5839;&#5818;&#5846; &#5815;&#5809;&#5825;&#5854; &#5818;&#5846;&#5800;&#5809; &#5825;&#5839; &#5832;&#5850;&#5800;&#5795;</p>
+                <p class="item-spec">GRID-BASED &#183; EVERY SLOT COUNTS &#183; COMING SOON</p>
+                <p class="item-note"><span class="pen" aria-hidden="true">a grid you pack like a puzzle?? <small>arrange the loot, hear it play</small></span></p>
+              </div>
+            </div>
+
+            <!-- FighterVST -->
+            <div class="item-row torn">
+              <div class="item-icon dashed"><b>?</b></div>
+              <div class="item-body">
+                <p class="fig">Fig. 3 &#183; Page damaged</p>
+                <h2 class="item-name" aria-label="FighterVST, in development">&#5792;&#5825;&#5815;&#5818;&#5839;&#5846;&#5809;&#5793;&#5834;&#5839;</h2>
+                <p class="runes" aria-hidden="true">&#5842;&#5850;&#5855;&#5811;&#5810; &#5832;&#5800;&#5809;&#5809;&#5795; &#5811;&#5855;&#5847;&#5842;&#5855; &#5825;&#5822;&#5839;&#5855; &#5834;&#5855;&#5794;&#5822;&#5854;</p>
+                <p class="item-spec">IN DEVELOPMENT &#183; COMING SOON</p>
+              </div>
+            </div>
+
+          </div>
+
+          <aside class="spread-aside">
+            <div class="callout">
+              <span class="callout-head">Note</span>
+              <p>These make <b>MIDI</b>, not sound. Point one at any instrument you already own and it plays that.</p>
+            </div>
+
+            <div class="callout">
+              <span class="callout-head">Legend</span>
+              <ul class="legend">
+                <li><b>In circulation</b>Built and running. Release details coming soon.</li>
+                <li><b>Classified</b>Named and being built. The runes are not decoration.</li>
+                <li><b>Page damaged</b>Being built. Not saying more yet.</li>
+              </ul>
+              <p class="pen pen-scrawl" aria-hidden="true">this page was torn out when I got it&#8230;</p>
+            </div>
+
+            <div class="callout callout--tight">
+              <span class="callout-head">Vol. 1</span>
+              <p class="runes" aria-hidden="true">&#5832;&#5800;&#5811;&#5810; &#5839;&#5818;&#5846; &#5815;&#5809;&#5825;&#5854;</p>
+              <p class="item-spec" style="margin-top:6px">MORE ENTRIES PENDING</p>
+            </div>
+          </aside>
+        </div>
+
+        <div class="sheet-band">
+          This manual was printed early. Several entries are still being built.
+          <span class="band-page">17</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CAROM DETAIL ============ -->
+    <section class="wrap" id="carom" style="padding-bottom:64px">
+      <div class="sheet tilt-b">
+        <div class="stain-ring" style="bottom:30px; left:38%; transform:rotate(-15deg) scale(.8); opacity:.24" aria-hidden="true"></div>
+        <div class="row2" style="padding:0">
+          <div class="row2-copy">
+            <p class="fig">Page 04 · Basic operation</p>
+            <h2>Every bounce is a note.</h2>
+            <p>Bricks carry pitch, probability and durability. Edges reload the level or send you to the next one. Gravity, speed and ball count are all yours to automate. It never plays the same thing twice, and it keeps playing with the window closed.</p>
+            <p>Grab the ball mid-flight with force fields, cages and paddles. Or build levels that play themselves.</p>
+          </div>
+          <div class="photo photo--l">
+            <div class="tape" aria-hidden="true"></div>
+            <figure class="shot" style="--shot-ratio: 16 / 10">
+              <video class="shot-media" muted loop playsinline preload="metadata" aria-label="Carom breaking bricks and firing MIDI notes into a synth">
+                <source src="media/carom-overview.webm" type="video/webm">
+                <source src="media/carom-overview.mp4" type="video/mp4">
+              </video>
+              <span class="shot-ph">
+                <b>media/carom-overview.mp4</b>
+                1280 &times; 800 &middot; 16:10
+                <span>ball breaking bricks, notes firing, one lush synth patch</span>
+              </span>
+            </figure>
+          </div>
+        </div>
+        <span class="page-no">04</span>
+      </div>
+    </section>
+
+    <!-- ============ PLAYABLE DEMO ============ -->
+    <section class="wrap wide" id="demo" style="padding-bottom:64px; position:relative">
+      <div class="sheet tilt-a">
+        <div class="stain-corner" style="opacity:.28" aria-hidden="true"></div>
+        <p class="fig" style="text-align:center">Fig. 4 · Screenshot of unit in operation</p>
+        <h2 style="text-align:center">You will be able to play it here.</h2>
+        <div class="photo" style="margin-top:18px">
+          <div class="tape" aria-hidden="true"></div>
+          <div class="demo-frame">
+            <!-- production: <iframe src="demo/index.html" title="Playable Carom demo" loading="lazy"></iframe> -->
+            <div class="demo-ph">
+              <b>Playable demo</b>
+              <span>coming soon</span>
+            </div>
+            <div class="demo-scan" aria-hidden="true"></div>
+          </div>
+        </div>
+        <span class="page-no">09</span>
+      </div>
+      <div class="pen pen-abs" style="right:3%; top:34px; max-width:170px" aria-hidden="true">the real one is coming&nbsp;&#8595;</div>
+    </section>
+
+    <!-- ============ HOW TO INSTALL (manual steps) ============ -->
+    <section class="wrap" style="padding-bottom:64px">
+      <div class="sheet sheet--quiet tilt-b">
+        <div class="tape" style="top:-10px; right:8%" aria-hidden="true"></div>
+        <p class="fig">Page 02 &#183; Requirements</p>
+        <h2>What you need.</h2>
+        <div class="steps grid3">
+          <div class="ss"><span class="step-n">01</span><h3>A host</h3><p>Any Windows DAW that loads VST3. There is a standalone build too, if you would rather not open a DAW at all.</p></div>
+          <div class="ss"><span class="step-n">02</span><h3>An instrument</h3><p>Carom sends MIDI rather than audio, so it needs a synth or sampler to point at. Anything you already own works.</p></div>
+          <div class="ss"><span class="step-n">03</span><h3>The rest</h3><p>Release, download and pricing: coming soon.</p></div>
+        </div>
+        <span class="page-no">02</span>
+      </div>
+    </section>
+
+    <!-- ============ PUBLISHER'S NOTE (lore) ============ -->
+    <section class="wrap" style="padding-bottom:64px">
+      <div class="sheet tilt-a">
+        <div class="stain-corner tr" aria-hidden="true"></div>
+        <div class="stain-ring" style="top:12px; left:24px; opacity:.24" aria-hidden="true"></div>
+        <p class="fig">From the publisher</p>
+        <p style="max-width:56ch">artbydaelok is one person making instruments out of the game mechanics that never left their head. Breakout physics. Grid inventories. Whatever comes after. If a mechanic made you feel something at twelve years old, it can make you write music now.</p>
+        <span class="page-no">03</span>
+      </div>
+    </section>
+
+    <!-- ============ SAVE POINT ============ -->
+    <section class="band" id="save"><div class="wrap band-row">
+      <div>
+        <p class="fig" style="color:inherit; opacity:.7">Save point</p>
+        <h2>Save your progress.</h2>
+        <p>There is no mailing list yet, and nothing to sign up for. When there is a way to hear about a release, it will be here.</p>
+      </div>
+      <div class="hero-cta">
+        <span class="btn btn-ghost is-pending">Coming soon</span>
+      </div>
+    </div></section>
+
+  </main>
+
+  <footer class="foot"><div class="wrap">
+    <span>&copy; 2026 artbydaelok</span>
+    <span class="foot-note">Links coming soon</span>
+  </div></footer>
+
+  <div class="hint-strip">They say if you bounce enough balls, a song comes out. Don't be afraid to miss.</div>
+
+  <div class="fx-paper" aria-hidden="true"><i class="fx-grain"></i></div>
+  <div class="fx" aria-hidden="true"><i class="fx-scan"></i><i class="fx-vig"></i></div>
+  <script src="script.js"></script>
+</body>
+</html>
